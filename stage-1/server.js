@@ -280,6 +280,16 @@ function getUserReservations(userId) {
     .sort((a, b) => new Date(b.start_instant).getTime() - new Date(a.start_instant).getTime());
 }
 
+function validTimezone(zone) {
+  if (typeof zone !== "string") return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date("2026-01-01T00:00:00Z"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resetState(fixture) {
   if (!fixture || typeof fixture !== "object" || Array.isArray(fixture) ||
       !Array.isArray(fixture.users) || !Array.isArray(fixture.restaurants) ||
@@ -293,6 +303,7 @@ function resetState(fixture) {
   for (const r of fixture.restaurants) {
     if (!r || typeof r !== "object" || typeof r.id !== "string" || r.id.length < 1 || r.id.length > 64 ||
         typeof r.name !== "string" || typeof r.timezone !== "string" ||
+        !validTimezone(r.timezone) ||
         !Number.isInteger(r.slot_minutes) || r.slot_minutes < 1 ||
         !Number.isInteger(r.reservation_duration_minutes) || r.reservation_duration_minutes < 1 ||
         !Number.isInteger(r.cancellation_cutoff_minutes) || r.cancellation_cutoff_minutes < 0 ||
@@ -318,31 +329,32 @@ function resetState(fixture) {
     if (!Number.isInteger(r.party_size) || r.party_size < 1 ||
         typeof r.starts_at_local !== "string") throw new Error("invalid fixture");
   }
-  state.users.clear();
-  state.restaurants.clear();
-  state.reservations.clear();
-  state.references.clear();
-  state.tokens.clear();
-  state.idempotency.clear();
-  counters = { user: 0, reservation: 0 };
+  const nextUsers = new Map();
+  const nextRestaurants = new Map();
+  const nextReservations = new Map();
+  const nextReferences = new Set();
 
-  for (const u of fixture.users || []) {
-    const password = typeof u.password === "string" ? u.password : "";
-    state.users.set(u.id, {
+  for (const u of fixture.users) {
+    const password = u.password;
+    nextUsers.set(u.id, {
       id: u.id,
       email: u.email,
       display_name: u.display_name,
       password: hashPassword(password)
     });
   }
-  for (const r of fixture.restaurants || []) {
-    state.restaurants.set(r.id, clone(r));
+  for (const r of fixture.restaurants) {
+    nextRestaurants.set(r.id, clone(r));
   }
-  for (const r of fixture.reservations || []) {
-    if (typeof r.reference === "string") state.references.add(r.reference);
-    const restaurant = state.restaurants.get(r.restaurant_id);
-    const resolved = restaurant ? resolveLocal(r.starts_at_local, restaurant.timezone) : null;
-    state.reservations.set(r.reference, {
+  for (const r of fixture.reservations) {
+    const restaurant = nextRestaurants.get(r.restaurant_id);
+    if (!restaurant) throw new Error("invalid fixture");
+    if (!(restaurant.tables || []).some(t => t.id === r.table_id)) throw new Error("invalid fixture");
+    if (!Number.isInteger(r.party_size) || r.party_size < 1) throw new Error("invalid fixture");
+    const resolved = resolveLocal(r.starts_at_local, restaurant.timezone);
+    if (!resolved.instant) throw new Error("invalid fixture");
+    nextReferences.add(r.reference);
+    nextReservations.set(r.reference, {
       id: r.id,
       reference: r.reference,
       user_id: r.user_id,
@@ -351,10 +363,18 @@ function resetState(fixture) {
       party_size: r.party_size,
       status: r.status || "confirmed",
       starts_at_local: r.starts_at_local,
-      start_instant: resolved && resolved.instant ? resolved.instant.toISOString() : r.starts_at,
+      start_instant: resolved.instant.toISOString(),
       created_at: r.created_at || new Date().toISOString()
     });
   }
+
+  state.users = nextUsers;
+  state.restaurants = nextRestaurants;
+  state.reservations = nextReservations;
+  state.references = nextReferences;
+  state.tokens = new Map();
+  state.idempotency = new Map();
+  counters = { user: 0, reservation: 0 };
 }
 
 function typeCheckAuth(body, passwordRequired) {
