@@ -281,18 +281,42 @@ function getUserReservations(userId) {
 }
 
 function resetState(fixture) {
-  for (const u of fixture.users || []) {
-    if (typeof u.id !== "string" || u.id.length > 64) throw new Error("invalid fixture");
+  if (!fixture || typeof fixture !== "object" || Array.isArray(fixture) ||
+      !Array.isArray(fixture.users) || !Array.isArray(fixture.restaurants) ||
+      !Array.isArray(fixture.reservations)) throw new Error("invalid fixture");
+
+  for (const u of fixture.users) {
+    if (!u || typeof u !== "object" || typeof u.id !== "string" || u.id.length < 1 || u.id.length > 64 ||
+        typeof u.email !== "string" || typeof u.password !== "string" ||
+        typeof u.display_name !== "string") throw new Error("invalid fixture");
   }
-  for (const r of fixture.restaurants || []) {
-    if (typeof r.id !== "string" || r.id.length > 64) throw new Error("invalid fixture");
-    for (const t of r.tables || []) {
-      if (typeof t.id !== "string" || t.id.length > 64) throw new Error("invalid fixture");
+  for (const r of fixture.restaurants) {
+    if (!r || typeof r !== "object" || typeof r.id !== "string" || r.id.length < 1 || r.id.length > 64 ||
+        typeof r.name !== "string" || typeof r.timezone !== "string" ||
+        !Number.isInteger(r.slot_minutes) || r.slot_minutes < 1 ||
+        !Number.isInteger(r.reservation_duration_minutes) || r.reservation_duration_minutes < 1 ||
+        !Number.isInteger(r.cancellation_cutoff_minutes) || r.cancellation_cutoff_minutes < 0 ||
+        !Array.isArray(r.opening_hours) || !Array.isArray(r.tables)) throw new Error("invalid fixture");
+    const weekdays = new Set(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+    for (const h of r.opening_hours) {
+      if (!h || typeof h !== "object" || !weekdays.has(h.weekday) ||
+          typeof h.opens !== "string" || typeof h.closes !== "string") throw new Error("invalid fixture");
+    }
+    for (const t of r.tables) {
+      if (!t || typeof t !== "object" || typeof t.id !== "string" ||
+          t.id.length < 1 || t.id.length > 64 || typeof t.label !== "string" ||
+          !Number.isInteger(t.capacity) || t.capacity < 1) throw new Error("invalid fixture");
     }
   }
-  for (const r of fixture.reservations || []) {
-    if (typeof r.id !== "string" || r.id.length > 64 ||
-        typeof r.reference !== "string" || r.reference.length > 64) throw new Error("invalid fixture");
+  for (const r of fixture.reservations) {
+    const idFields = ["id", "reference", "user_id", "restaurant_id", "table_id"];
+    for (const field of idFields) {
+      if (typeof r[field] !== "string" || r[field].length < 1 || r[field].length > 64) {
+        throw new Error("invalid fixture");
+      }
+    }
+    if (!Number.isInteger(r.party_size) || r.party_size < 1 ||
+        typeof r.starts_at_local !== "string") throw new Error("invalid fixture");
   }
   state.users.clear();
   state.restaurants.clear();
@@ -659,11 +683,30 @@ function importState(value) {
   if (!Array.isArray(value.users) || !Array.isArray(value.restaurants) ||
       !Array.isArray(value.reservations) || !Array.isArray(value.tokens) ||
       !value.users.every(u => u && typeof u === "object" && typeof u.id === "string" &&
+        u.id.length >= 1 && u.id.length <= 64 &&
         typeof u.email === "string" && typeof u.display_name === "string" &&
         u.password && typeof u.password.salt === "string" && typeof u.password.hash === "string") ||
-      !value.restaurants.every(r => r && typeof r === "object" && typeof r.id === "string") ||
-      !value.reservations.every(r => r && typeof r === "object" && typeof r.reference === "string") ||
-      !value.tokens.every(t => t && typeof t.token === "string" && typeof t.user_id === "string")) {
+      !value.restaurants.every(r => r && typeof r === "object" &&
+        typeof r.id === "string" && r.id.length >= 1 && r.id.length <= 64 && typeof r.name === "string" &&
+        typeof r.timezone === "string" && Number.isInteger(r.slot_minutes) && r.slot_minutes > 0 &&
+        Number.isInteger(r.reservation_duration_minutes) && r.reservation_duration_minutes > 0 &&
+        Number.isInteger(r.cancellation_cutoff_minutes) && r.cancellation_cutoff_minutes >= 0 &&
+        Array.isArray(r.opening_hours) && Array.isArray(r.tables) &&
+        r.opening_hours.every(h => h && typeof h === "object" &&
+          typeof h.weekday === "string" && typeof h.opens === "string" && typeof h.closes === "string") &&
+        r.tables.every(t => t && typeof t === "object" &&
+          typeof t.id === "string" && t.id.length >= 1 && t.id.length <= 64 && typeof t.label === "string" &&
+          Number.isInteger(t.capacity) && t.capacity >= 1)) ||
+      !value.reservations.every(r => r && typeof r === "object" &&
+        ["id", "reference", "user_id", "restaurant_id", "table_id"].every(field =>
+          typeof r[field] === "string" && r[field].length >= 1 && r[field].length <= 64) &&
+        Number.isInteger(r.party_size) && r.party_size >= 1 &&
+        typeof r.starts_at_local === "string" && typeof r.start_instant === "string" &&
+        typeof r.status === "string") ||
+      !value.tokens.every(t => t && typeof t.token === "string" && typeof t.user_id === "string") ||
+      (value.references !== undefined && !Array.isArray(value.references)) ||
+      (value.idempotency !== undefined && !Array.isArray(value.idempotency)) ||
+      (value.counters !== undefined && (!value.counters || typeof value.counters !== "object"))) {
     throw new Error("invalid state");
   }
 
@@ -734,14 +777,14 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && path === "/auth/signup") {
     parseBody(req, res, body => {
-      if (!typeCheckAuth(body, true)) { error(res, 400, "malformed_request"); return; }
-      if (Object.prototype.hasOwnProperty.call(body, "display_name") &&
-          typeof body.display_name !== "string") { error(res, 400, "malformed_request"); return; }
       if (!Object.prototype.hasOwnProperty.call(body, "email") ||
           !Object.prototype.hasOwnProperty.call(body, "password") ||
           !Object.prototype.hasOwnProperty.call(body, "display_name")) {
         error(res, 422, "validation_failed"); return;
       }
+      if (!typeCheckAuth(body, true)) { error(res, 400, "malformed_request"); return; }
+      if (Object.prototype.hasOwnProperty.call(body, "display_name") &&
+          typeof body.display_name !== "string") { error(res, 400, "malformed_request"); return; }
       if (!isEmail(body.email) || typeof body.display_name !== "string") {
         error(res, 422, "validation_failed"); return;
       }
