@@ -108,11 +108,12 @@ function idempotencyResolve(req, res, user, body, successStatus) {
     error(res, 422, "validation_failed");
     return null;
   }
-  const scoped = user.id + "\u0000" + key;
+  const path = req.url.split("?")[0];
+  const scoped = user.id + "\u0000" + req.method + "\u0000" + path + "\u0000" + key;
   const existing = state.idempotency.get(scoped);
   if (existing) {
     const sameBody = canonical(existing.body) === canonical(body);
-    const samePath = existing.method === req.method && existing.path === req.url.split("?")[0];
+    const samePath = existing.method === req.method && existing.path === path;
     if (sameBody && samePath) {
       if (existing.failed) {
         state.idempotency.delete(scoped);
@@ -218,6 +219,12 @@ function openingMinutes(restaurant, date) {
   return { opens: toMinutes(entry.opens), closes: toMinutes(entry.closes) };
 }
 
+function closingInstant(restaurant, date, closesMinute) {
+  const hh = String(Math.floor(closesMinute / 60)).padStart(2, "0");
+  const mm = String(closesMinute % 60).padStart(2, "0");
+  return resolveLocal(date + "T" + hh + ":" + mm, restaurant.timezone).instant;
+}
+
 function validCalendarDate(date) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const [year, month, day] = date.split("-").map(Number);
@@ -274,6 +281,19 @@ function getUserReservations(userId) {
 }
 
 function resetState(fixture) {
+  for (const u of fixture.users || []) {
+    if (typeof u.id !== "string" || u.id.length > 64) throw new Error("invalid fixture");
+  }
+  for (const r of fixture.restaurants || []) {
+    if (typeof r.id !== "string" || r.id.length > 64) throw new Error("invalid fixture");
+    for (const t of r.tables || []) {
+      if (typeof t.id !== "string" || t.id.length > 64) throw new Error("invalid fixture");
+    }
+  }
+  for (const r of fixture.reservations || []) {
+    if (typeof r.id !== "string" || r.id.length > 64 ||
+        typeof r.reference !== "string" || r.reference.length > 64) throw new Error("invalid fixture");
+  }
   state.users.clear();
   state.restaurants.clear();
   state.reservations.clear();
@@ -314,7 +334,7 @@ function resetState(fixture) {
 }
 
 function typeCheckAuth(body, passwordRequired) {
-  for (const field of ["email", "password", "display_name"]) {
+  for (const field of ["email", "password"]) {
     if (Object.prototype.hasOwnProperty.call(body, field) && typeof body[field] !== "string") return false;
   }
   if (passwordRequired && typeof body.password !== "string") return false;
@@ -325,6 +345,10 @@ function parseUrl(req) {
   return new URL(req.url, "http://localhost");
 }
 
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return null; }
+}
+
 function isEmail(value) {
   return typeof value === "string" && /^[^@\s]+@[^@\s]+$/.test(value);
 }
@@ -333,7 +357,8 @@ function listReservationCheck(res, req, user) {
   const path = parseUrl(req).pathname;
   const match = path.match(/^\/reservations\/([^/]+)$/);
   if (!match) return false;
-  const ref = decodeURIComponent(match[1]);
+  const ref = safeDecode(match[1]);
+  if (ref === null) { error(res, 404, "not_found"); return true; }
   const found = state.reservations.get(ref);
   if (!found || found.user_id !== user.id) {
     error(res, 404, "not_found");
@@ -407,7 +432,8 @@ function createReservation(req, res, user, body, ticket) {
   if (!hours) { error(res, 422, "outside_opening_hours"); return; }
   const startParts = formatLocal(start, restaurant.timezone);
   const startMinute = Number(startParts.slice(11, 13)) * 60 + Number(startParts.slice(14, 16));
-  if (startMinute < hours.opens || startMinute + restaurant.reservation_duration_minutes > hours.closes) {
+  const close = closingInstant(restaurant, date, hours.closes);
+  if (startMinute < hours.opens || !close || end.getTime() > close.getTime()) {
     error(res, 422, "outside_opening_hours"); return;
   }
   if ((startMinute - hours.opens) % restaurant.slot_minutes !== 0) {
@@ -477,7 +503,8 @@ function amendReservation(req, res, user, body, ticket, reference) {
   if (!hours) { error(res, 422, "outside_opening_hours"); return; }
   const startMinute = Number(formatLocal(start, restaurant.timezone).slice(11, 13)) * 60 +
     Number(formatLocal(start, restaurant.timezone).slice(14, 16));
-  if (startMinute < hours.opens || startMinute + restaurant.reservation_duration_minutes > hours.closes) {
+  const close = closingInstant(restaurant, date, hours.closes);
+  if (startMinute < hours.opens || !close || end.getTime() > close.getTime()) {
     error(res, 422, "outside_opening_hours"); return;
   }
   if ((startMinute - hours.opens) % restaurant.slot_minutes !== 0) {
@@ -555,7 +582,8 @@ function handleReservationMove(req, res, user, body, ticket) {
     if (!hours) { error(res, 422, "outside_opening_hours"); return; }
     const startMinute = Number(formatLocal(start, restaurant.timezone).slice(11, 13)) * 60 +
       Number(formatLocal(start, restaurant.timezone).slice(14, 16));
-    if (startMinute < hours.opens || startMinute + restaurant.reservation_duration_minutes > hours.closes) {
+    const close = closingInstant(restaurant, date, hours.closes);
+    if (startMinute < hours.opens || !close || end.getTime() > close.getTime()) {
       error(res, 422, "outside_opening_hours"); return;
     }
     if ((startMinute - hours.opens) % restaurant.slot_minutes !== 0) {
@@ -584,11 +612,12 @@ function handleReservationMove(req, res, user, body, ticket) {
     }
   }
 
+  const listedReferences = new Set(found.map(r => r.reference));
   for (const r of resulting) {
     const start = new Date(r.start_instant);
     const end = new Date(start.getTime() + restaurant.reservation_duration_minutes * 60000);
     for (const other of state.reservations.values()) {
-      if (other.reference === r.reference || other.status !== "confirmed" ||
+      if (listedReferences.has(other.reference) || other.status !== "confirmed" ||
           other.restaurant_id !== restaurant.id || other.table_id !== r.table_id) continue;
       const otherInterval = reservationInterval(other, restaurant);
       if (overlaps({ start, end }, otherInterval)) {
@@ -627,19 +656,46 @@ function exportState() {
 }
 
 function importState(value) {
-  state.users.clear();
-  state.restaurants.clear();
-  state.reservations.clear();
-  state.references.clear();
-  state.tokens.clear();
-  state.idempotency.clear();
-  for (const u of value.users) state.users.set(u.id, u);
-  for (const r of value.restaurants) state.restaurants.set(r.id, r);
-  for (const r of value.reservations) state.reservations.set(r.reference, r);
-  for (const ref of value.references || []) state.references.add(ref);
-  for (const t of value.tokens) state.tokens.set(t.token, t.user_id);
-  for (const item of value.idempotency || []) state.idempotency.set(item.key, item.value);
-  counters = value.counters || { user: 0, reservation: 0 };
+  if (!Array.isArray(value.users) || !Array.isArray(value.restaurants) ||
+      !Array.isArray(value.reservations) || !Array.isArray(value.tokens) ||
+      !value.users.every(u => u && typeof u === "object" && typeof u.id === "string" &&
+        typeof u.email === "string" && typeof u.display_name === "string" &&
+        u.password && typeof u.password.salt === "string" && typeof u.password.hash === "string") ||
+      !value.restaurants.every(r => r && typeof r === "object" && typeof r.id === "string") ||
+      !value.reservations.every(r => r && typeof r === "object" && typeof r.reference === "string") ||
+      !value.tokens.every(t => t && typeof t.token === "string" && typeof t.user_id === "string")) {
+    throw new Error("invalid state");
+  }
+
+  const nextUsers = new Map();
+  const nextRestaurants = new Map();
+  const nextReservations = new Map();
+  const nextReferences = new Set();
+  const nextTokens = new Map();
+  const nextIdempotency = new Map();
+
+  for (const u of value.users) nextUsers.set(u.id, u);
+  for (const r of value.restaurants) nextRestaurants.set(r.id, r);
+  for (const r of value.reservations) nextReservations.set(r.reference, r);
+  for (const ref of value.references || []) {
+    if (typeof ref !== "string") throw new Error("invalid state");
+    nextReferences.add(ref);
+  }
+  for (const t of value.tokens) nextTokens.set(t.token, t.user_id);
+  for (const item of value.idempotency || []) {
+    if (!item || typeof item.key !== "string" || !item.value) throw new Error("invalid state");
+    nextIdempotency.set(item.key, item.value);
+  }
+
+  state.users = nextUsers;
+  state.restaurants = nextRestaurants;
+  state.reservations = nextReservations;
+  state.references = nextReferences;
+  state.tokens = nextTokens;
+  state.idempotency = nextIdempotency;
+  counters = value.counters && typeof value.counters === "object"
+    ? { user: Number(value.counters.user) || 0, reservation: Number(value.counters.reservation) || 0 }
+    : { user: 0, reservation: 0 };
 }
 
 const server = http.createServer((req, res) => {
@@ -652,8 +708,8 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && path === "/_test/reset") {
     parseBody(req, res, body => {
-      resetState(body);
-      send(res, 204);
+      try { resetState(body); send(res, 204); }
+      catch { error(res, 422, "validation_failed"); }
     });
     return;
   }
@@ -679,6 +735,13 @@ const server = http.createServer((req, res) => {
   if (req.method === "POST" && path === "/auth/signup") {
     parseBody(req, res, body => {
       if (!typeCheckAuth(body, true)) { error(res, 400, "malformed_request"); return; }
+      if (Object.prototype.hasOwnProperty.call(body, "display_name") &&
+          typeof body.display_name !== "string") { error(res, 400, "malformed_request"); return; }
+      if (!Object.prototype.hasOwnProperty.call(body, "email") ||
+          !Object.prototype.hasOwnProperty.call(body, "password") ||
+          !Object.prototype.hasOwnProperty.call(body, "display_name")) {
+        error(res, 422, "validation_failed"); return;
+      }
       if (!isEmail(body.email) || typeof body.display_name !== "string") {
         error(res, 422, "validation_failed"); return;
       }
@@ -688,8 +751,11 @@ const server = http.createServer((req, res) => {
       if ([...state.users.values()].some(u => u.email.toLowerCase() === body.email.toLowerCase())) {
         error(res, 409, "email_taken"); return;
       }
-      counters.user++;
-      const id = "u_" + counters.user;
+      let id;
+      do {
+        counters.user++;
+        id = "u_" + counters.user;
+      } while (state.users.has(id));
       const user = { id, email: body.email, display_name: body.display_name, password: hashPassword(body.password) };
       state.users.set(id, user);
       const token = crypto.randomBytes(24).toString("hex");
@@ -701,6 +767,10 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && path === "/auth/login") {
     parseBody(req, res, body => {
+      if (!Object.prototype.hasOwnProperty.call(body, "email") ||
+          !Object.prototype.hasOwnProperty.call(body, "password")) {
+        error(res, 422, "validation_failed"); return;
+      }
       if (!typeCheckAuth(body, true)) { error(res, 400, "malformed_request"); return; }
       const user = [...state.users.values()].find(u => u.email.toLowerCase() === String(body.email || "").toLowerCase());
       if (!user || typeof body.password !== "string" || !verifyPassword(body.password, user.password)) {
@@ -721,7 +791,8 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === "GET" && /^\/restaurants\/[^/]+$/.test(path)) {
-    const id = decodeURIComponent(path.slice("/restaurants/".length));
+    const id = safeDecode(path.slice("/restaurants/".length));
+    if (id === null) { error(res, 404, "not_found"); return; }
     const restaurant = state.restaurants.get(id);
     if (!restaurant) { error(res, 404, "not_found"); return; }
     send(res, 200, clone(restaurant)); return;
@@ -743,8 +814,9 @@ const server = http.createServer((req, res) => {
     const hours = openingMinutes(restaurant, date);
     const slots = [];
     if (hours) {
+      const close = closingInstant(restaurant, date, hours.closes);
       for (let minute = hours.opens;
-           minute + restaurant.reservation_duration_minutes <= hours.closes;
+           minute <= hours.closes;
            minute += restaurant.slot_minutes) {
         const hh = String(Math.floor(minute / 60)).padStart(2, "0");
         const mm = String(minute % 60).padStart(2, "0");
@@ -753,6 +825,7 @@ const server = http.createServer((req, res) => {
         if (!resolved.instant) continue;
         const start = resolved.instant;
         const end = new Date(start.getTime() + restaurant.reservation_duration_minutes * 60000);
+        if (!close || end.getTime() > close.getTime()) continue;
         const available = [];
         for (const table of restaurant.tables || []) {
           if (table.capacity < partySize) continue;
@@ -813,7 +886,8 @@ const server = http.createServer((req, res) => {
   if (req.method === "POST" && /^\/reservations\/[^/]+\/cancel$/.test(path)) {
     const user = authenticate(req, res);
     if (!user) return;
-    const ref = decodeURIComponent(path.split("/")[2]);
+    const ref = safeDecode(path.split("/")[2]);
+    if (ref === null) { error(res, 404, "not_found"); return; }
     const found = state.reservations.get(ref);
     if (!found || found.user_id !== user.id) { error(res, 404, "not_found"); return; }
     if (found.status === "cancelled") { send(res, 200, reservationResponse(found)); return; }
@@ -827,7 +901,9 @@ const server = http.createServer((req, res) => {
   if (req.method === "PATCH" && /^\/reservations\/[^/]+$/.test(path)) {
     const user = authenticate(req, res);
     if (!user) return;
-    parseBody(req, res, body => amendReservation(req, res, user, body, null, decodeURIComponent(path.split("/")[2])));
+    const ref = safeDecode(path.split("/")[2]);
+    if (ref === null) { error(res, 404, "not_found"); return; }
+    parseBody(req, res, body => amendReservation(req, res, user, body, null, ref));
     return;
   }
 
