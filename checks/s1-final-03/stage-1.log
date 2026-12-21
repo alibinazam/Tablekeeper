@@ -1,0 +1,13 @@
+$ docker run --rm --network df-run-fc77a3173f0c43c4950abf92bf7a9467 -v C:\Users\Ali\Documents\dark-factory-wearedevs:/work:ro -v C:\Users\Ali\Documents\band-work\checks\s1-final-03:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest tablekeeper\test\stage_1 --base-url http://df-svc-1965f0ba0e14:8080 -p harness.plugin --rootdir tablekeeper/test -q --harness-summary /out/stage-1.counts.json
+
+
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: could not create cache path /work/tablekeeper/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/tablekeeper/test/pytest-cache-files-xqmuj9z1'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 warning in 0.01s
+
+ERROR: file or directory not found: tablekeeper\test\stage_1
+

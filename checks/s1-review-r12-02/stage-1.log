@@ -1,0 +1,5 @@
+$ C:\Users\Ali\Documents\dark-factory-wearedevs\.venv\Scripts\python.exe -m pytest C:\Users\Ali\Documents\dark-factory-wearedevs\tablekeeper\test\stage_1 --base-url http://127.0.0.1:53346 -p harness.plugin --rootdir C:\Users\Ali\Documents\dark-factory-wearedevs\tablekeeper\test -q --harness-summary C:\Users\Ali\Documents\band-work\checks\s1-review-r12-02\stage-1.counts.json
+
+........................................................................................................................                                                                         [100%]
+120 passed in 158.86s (0:02:38)
+

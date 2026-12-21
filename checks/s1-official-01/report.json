@@ -1,0 +1,22 @@
+{
+  "revision": "6f8dda14357528b3badd2639ebc86025f4ded53a",
+  "track": "tablekeeper",
+  "stages": {
+    "1": "error"
+  },
+  "highest_contiguous": 0,
+  "started_at": "2026-12-19T21:14:51.133366+00:00",
+  "finished_at": "2026-12-19T21:14:51.323614+00:00",
+  "schema_version": 2,
+  "run_id": "d2222710201143c8b3eeb92d66c5a26e",
+  "mode": "host",
+  "provenance": "working-tree",
+  "state": "running",
+  "pytest_args": [],
+  "suite_digest": "89ee28893cd1d3a0e46d884ffa57e16c05cb1489aa9ea4b1896e82ea594a6069",
+  "checks": {},
+  "overshoot": null,
+  "claimed_stage": null,
+  "share": null,
+  "upgrade_sources": {}
+}

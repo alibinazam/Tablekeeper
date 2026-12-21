@@ -1,0 +1,63 @@
+{
+  "revision": "207b13ef61cfc3cdef8311bb442dcfda0902bc3d",
+  "track": "tablekeeper",
+  "stages": {
+    "1": "pass"
+  },
+  "highest_contiguous": 1,
+  "started_at": "2026-12-21T00:12:19.943936+00:00",
+  "finished_at": "2026-12-21T00:15:18.713164+00:00",
+  "schema_version": 2,
+  "run_id": "a91f9c132d5541dfa2cc09e25ad08247",
+  "mode": "host",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "89ee28893cd1d3a0e46d884ffa57e16c05cb1489aa9ea4b1896e82ea594a6069",
+  "checks": {
+    "1": {
+      "collected": 120,
+      "passed": 120,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "files": {
+        "stage_1/test_health_reset_auth.py": {
+          "passed": 12,
+          "total": 12
+        },
+        "stage_1/test_reservations.py": {
+          "passed": 37,
+          "total": 37
+        },
+        "stage_1/test_restaurants_availability.py": {
+          "passed": 18,
+          "total": 18
+        },
+        "stage_1/test_retries_time_input.py": {
+          "passed": 20,
+          "total": 20
+        },
+        "stage_1/test_sample.py": {
+          "passed": 20,
+          "total": 20
+        },
+        "stage_1/test_seeded_state.py": {
+          "passed": 13,
+          "total": 13
+        }
+      }
+    }
+  },
+  "overshoot": null,
+  "claimed_stage": "1",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "..\\band-work\\result\\stage-1",
+      "revision": "207b13ef61cfc3cdef8311bb442dcfda0902bc3d"
+    }
+  }
+}

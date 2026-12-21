@@ -1,0 +1,33 @@
+{
+  "revision": "a5d74559d20c3204c65b7e78dae69749cf9da96e",
+  "track": "tablekeeper",
+  "stages": {
+    "1": "error"
+  },
+  "highest_contiguous": 0,
+  "started_at": "2026-12-21T00:00:20.392982+00:00",
+  "finished_at": "2026-12-21T00:03:41.239455+00:00",
+  "schema_version": 2,
+  "run_id": "509b6edfd12349bf9a8d08645053ab2c",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "89ee28893cd1d3a0e46d884ffa57e16c05cb1489aa9ea4b1896e82ea594a6069",
+  "checks": {
+    "1": {
+      "collected": 0,
+      "passed": 0,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "files": {}
+    }
+  },
+  "overshoot": null,
+  "claimed_stage": null,
+  "share": 0.0,
+  "upgrade_sources": {}
+}

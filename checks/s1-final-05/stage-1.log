@@ -1,0 +1,94 @@
+$ C:\Users\Ali\Documents\dark-factory-wearedevs\.venv\Scripts\python.exe -m pytest C:\Users\Ali\Documents\dark-factory-wearedevs\tablekeeper\test\stage_1 --base-url http://127.0.0.1:8197 -p harness.plugin --rootdir C:\Users\Ali\Documents\dark-factory-wearedevs\tablekeeper\test -q --harness-summary C:\Users\Ali\Documents\band-work\checks\s1-final-05\stage-1.counts.json
+
+................................................................................................................FFF.....                                                                         [100%]
+============================================================================================== FAILURES ===============================================================================================
+________________________________________________________________________ test_reset_rejects_invalid_reservation_references[x] _________________________________________________________________________
+
+reset = <function reset.<locals>._reset at 0x0000025888CFB060>, reference = 'x'
+
+    @pytest.mark.parametrize("reference", ["x", "lower01", "TOO-LONG-WITH-DASH"])
+    def test_reset_rejects_invalid_reservation_references(reset, reference):
+        date = fx.booking_date()
+        fixture = fx.fixture(reservations=[seeded_reservation(date, reference=reference)])
+>       assert_error(reset(fixture, raw=True), 422, "validation_failed")
+
+tablekeeper\test\stage_1\test_seeded_state.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+resp = <Response [204 No Content]>, status = 422, code = 'validation_failed'
+
+    def assert_error(resp: httpx.Response, status: int, code: str) -> httpx.Response:
+        """Assert an error response's status and `error.code` together.
+    
+        Both are asserted in one place so a failure reports the actual code rather
+        than only the status, which is what makes a wrong-code failure debuggable.
+        """
+        actual = error_code(resp) if 400 <= resp.status_code < 600 else None
+>       assert resp.status_code == status and actual == code, (
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {status} {code}, got {resp.status_code} {actual}. {_describe(resp)}")
+E       AssertionError: expected 422 validation_failed, got 204 None. POST /_test/reset -> 204 ''
+
+harness\http.py:134: AssertionError
+_____________________________________________________________________ test_reset_rejects_invalid_reservation_references[lower01] ______________________________________________________________________
+
+reset = <function reset.<locals>._reset at 0x000002588835E200>, reference = 'lower01'
+
+    @pytest.mark.parametrize("reference", ["x", "lower01", "TOO-LONG-WITH-DASH"])
+    def test_reset_rejects_invalid_reservation_references(reset, reference):
+        date = fx.booking_date()
+        fixture = fx.fixture(reservations=[seeded_reservation(date, reference=reference)])
+>       assert_error(reset(fixture, raw=True), 422, "validation_failed")
+
+tablekeeper\test\stage_1\test_seeded_state.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+resp = <Response [204 No Content]>, status = 422, code = 'validation_failed'
+
+    def assert_error(resp: httpx.Response, status: int, code: str) -> httpx.Response:
+        """Assert an error response's status and `error.code` together.
+    
+        Both are asserted in one place so a failure reports the actual code rather
+        than only the status, which is what makes a wrong-code failure debuggable.
+        """
+        actual = error_code(resp) if 400 <= resp.status_code < 600 else None
+>       assert resp.status_code == status and actual == code, (
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {status} {code}, got {resp.status_code} {actual}. {_describe(resp)}")
+E       AssertionError: expected 422 validation_failed, got 204 None. POST /_test/reset -> 204 ''
+
+harness\http.py:134: AssertionError
+________________________________________________________________ test_reset_rejects_invalid_reservation_references[TOO-LONG-WITH-DASH] ________________________________________________________________
+
+reset = <function reset.<locals>._reset at 0x0000025889D30F40>, reference = 'TOO-LONG-WITH-DASH'
+
+    @pytest.mark.parametrize("reference", ["x", "lower01", "TOO-LONG-WITH-DASH"])
+    def test_reset_rejects_invalid_reservation_references(reset, reference):
+        date = fx.booking_date()
+        fixture = fx.fixture(reservations=[seeded_reservation(date, reference=reference)])
+>       assert_error(reset(fixture, raw=True), 422, "validation_failed")
+
+tablekeeper\test\stage_1\test_seeded_state.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+resp = <Response [204 No Content]>, status = 422, code = 'validation_failed'
+
+    def assert_error(resp: httpx.Response, status: int, code: str) -> httpx.Response:
+        """Assert an error response's status and `error.code` together.
+    
+        Both are asserted in one place so a failure reports the actual code rather
+        than only the status, which is what makes a wrong-code failure debuggable.
+        """
+        actual = error_code(resp) if 400 <= resp.status_code < 600 else None
+>       assert resp.status_code == status and actual == code, (
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {status} {code}, got {resp.status_code} {actual}. {_describe(resp)}")
+E       AssertionError: expected 422 validation_failed, got 204 None. POST /_test/reset -> 204 ''
+
+harness\http.py:134: AssertionError
+======================================================================================= short test summary info =======================================================================================
+FAILED tablekeeper\test\stage_1\test_seeded_state.py::test_reset_rejects_invalid_reservation_references[x] - AssertionError: expected 422 validation_failed, got 204 None. POST /_test/reset -> 204 ''
+FAILED tablekeeper\test\stage_1\test_seeded_state.py::test_reset_rejects_invalid_reservation_references[lower01] - AssertionError: expected 422 validation_failed, got 204 None. POST /_test/reset ->...
+FAILED tablekeeper\test\stage_1\test_seeded_state.py::test_reset_rejects_invalid_reservation_references[TOO-LONG-WITH-DASH] - AssertionError: expected 422 validation_failed, got 204 None. POST /_te...
+3 failed, 117 passed in 137.42s (0:02:17)
+
