@@ -326,6 +326,8 @@ function resetState(fixture) {
         throw new Error("invalid fixture");
       }
     }
+    if (r.reference.length < 6 || r.reference.length > 12 ||
+        !/^[A-Z0-9]+$/.test(r.reference)) throw new Error("invalid fixture");
     if (!Number.isInteger(r.party_size) || r.party_size < 1 ||
         typeof r.starts_at_local !== "string") throw new Error("invalid fixture");
   }
